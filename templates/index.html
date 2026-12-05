@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeederFlex — Intelligent Energy Management</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .brand h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.5px; }
+    .brand p { color: var(--muted); font-size: 0.85rem; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, button { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+    button.primary { background: var(--green); color: #052e16; font-weight: 600; border: none; }
+    button:hover { opacity: 0.9; }
+
+    .grid-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card { background: rgba(30, 41, 59, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.25); transition: transform 0.2s ease, border-color 0.2s ease; }
+    .card:hover { border-color: rgba(16, 185, 129, 0.5); transform: translateY(-2px); }
+    .ripple-effect { position: fixed; border-radius: 50%; background: rgba(16, 185, 129, 0.35); transform: scale(0); animation: rippleAnim 0.6s linear; pointer-events: none; z-index: 9999; }
+    @keyframes rippleAnim { to { transform: scale(4); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .card { transition: none; }
+      .ripple-effect { display: none; }
+    }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+    .explain-box { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+    .explain-box h3 { font-size: 0.9rem; color: var(--green); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .explain-box p { font-size: 0.95rem; }
+
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .chart-card h3 { font-size: 0.95rem; margin-bottom: 12px; color: var(--muted); }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .metric-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    .metric-row:last-child { border-bottom: none; }
+
+    .pipeline-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+    .pipeline-section h3 { font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; }
+    .pipeline-track { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .pipe-node { background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); border-radius: 10px; padding: 12px; position: relative; transition: border-color 0.2s; }
+    .pipe-node.active { border-color: var(--green); }
+    .pipe-tag { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-bottom: 6px; }
+    .tag-elec { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .tag-sense { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .tag-comm { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+    .tag-be { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .pipe-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .pipe-val { font-size: 0.78rem; color: var(--muted); }
+
+    .scene-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+    .scene-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .scene-header h3 { font-size: 0.95rem; color: var(--muted); }
+    .scene-wrap { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+    @media (max-width: 800px) { .scene-wrap { grid-template-columns: 1fr; } }
+    #threeCanvas { width: 100%; height: 340px; border-radius: 10px; background: #090d16; border: 1px solid var(--border); display: block; }
+    .info-panel { background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 0.85rem; }
+    .info-panel h4 { color: var(--green); margin-bottom: 8px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>FEEDERFLEX <span class="badge">SIMULATED DEMO</span></h1>
+        <p>From Energy Monitoring to Intelligent Energy Decisions • Low-Voltage DC Concept</p>
+      </div>
+      <div class="controls">
+        <select id="scenarioSelect">
+          <option value="cloud_cover">Scenario: Sudden Cloud Cover</option>
+          <option value="normal">Scenario: Normal Operation</option>
+          <option value="demand_spike">Scenario: Demand Spike</option>
+          <option value="low_battery">Scenario: Low Battery</option>
+          <option value="tariff_change">Scenario: Tariff Change</option>
+          <option value="data_fault">Scenario: Data Fault</option>
+        </select>
+        <button class="primary" id="playBtn">Play</button>
+        <button id="nextBtn">Next Step</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </header>
+
+    <div class="grid-kpis">
+      <div class="card">
+        <div class="kpi-label">Time Step <span class="badge">SIMULATED</span></div>
+        <div class="kpi-value" id="kpiTime">--:--</div>
+        <div class="kpi-sub" id="kpiStep">Step 0 / 12</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Optimized Load <span class="badge">SIMULATED</span></div>
+        <div class="kpi-value" id="kpiLoad">0 W</div>
+        <div class="kpi-sub" id="kpiForecast">Forecast (MA): 0 W</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Solar Generation <span class="badge">SIMULATED</span></div>
+        <div class="kpi-value" id="kpiSolar" style="color: var(--amber);">0 W</div>
+        <div class="kpi-sub" id="kpiFault">Sensor OK</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Battery SOC <span class="badge">SIMULATED</span></div>
+        <div class="kpi-value" id="kpiSoc" style="color: var(--green);">0 %</div>
+        <div class="kpi-sub">Reserve limit: 20%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Grid Import <span class="badge">SIMULATED</span></div>
+        <div class="kpi-value" id="kpiGrid" style="color: var(--blue);">0 W</div>
+        <div class="kpi-sub" id="kpiBaselineGrid">Baseline: 0 W</div>
+      </div>
+    </div>
+
+    <div class="explain-box">
+      <h3>Explainable AI Recommendation</h3>
+      <p id="explainText">Loading simulation...</p>
+    </div>
+
+    <div class="pipeline-section">
+      <h3>Hardware-to-Software Data Flow Pipeline (Live Sync)</h3>
+      <div class="pipeline-track">
+        <div class="pipe-node active">
+          <span class="pipe-tag tag-elec">1. Electrical Flow</span>
+          <div class="pipe-title">Solar PV + Battery + Loads</div>
+          <div class="pipe-val" id="pipeElec">PV: 0 W | Load: 0 W</div>
+        </div>
+        <div class="pipe-node active">
+          <span class="pipe-tag tag-sense">2. Sensor (I2C 0x40)</span>
+          <div class="pipe-title">INA219 Measurement</div>
+          <div class="pipe-val" id="pipeSense">12.2 V | 0 A</div>
+        </div>
+        <div class="pipe-node active">
+          <span class="pipe-tag tag-comm">3. Digital Comm</span>
+          <div class="pipe-title">ESP32 Wi-Fi HTTP POST</div>
+          <div class="pipe-val" id="pipeComm">RSSI: -58 dBm | OK</div>
+        </div>
+        <div class="pipe-node active">
+          <span class="pipe-tag tag-be">4. Backend Engine</span>
+          <div class="pipe-title">Validate → SQLite → Forecast</div>
+          <div class="pipe-val" id="pipeBe">Forecast: 0 W</div>
+        </div>
+        <div class="pipe-node active">
+          <span class="pipe-tag tag-be">5. Smart Decision</span>
+          <div class="pipe-title">Priority & Battery Scheduler</div>
+          <div class="pipe-val" id="pipeDec">Flexible: active</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene-section">
+      <div class="scene-header">
+        <h3>Interactive 3D Low-Voltage DC Hardware Twin (Drag to Rotate • Scroll to Zoom • Click Component)</h3>
+        <span class="badge">LIVE 3D SYNC</span>
+      </div>
+      <div class="scene-wrap">
+        <canvas id="threeCanvas"></canvas>
+        <div class="info-panel" id="componentInfo">
+          <h4>Click any 3D component</h4>
+          <p style="color: var(--muted);">Select Solar PV, Battery, INA219 (0x40), ESP32, or any DC Load (Critical, Medium, Flexible) to inspect live simulated telemetry.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Energy Flow Over Time (Watts — Simulated)</h3>
+        <canvas id="flowChart" height="140"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Grid Import: Baseline vs. FeederFlex (Watts — Simulated)</h3>
+        <canvas id="compareChart" height="140"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom: 10px; font-size: 0.95rem; color: var(--muted);">3-Hour Scenario Evaluation Metrics (Baseline vs. FeederFlex)</h3>
+      <div class="summary-grid">
+        <div>
+          <div class="metric-row"><span>Grid Import (Baseline)</span><strong id="sumBGrid">-</strong></div>
+          <div class="metric-row"><span>Grid Import (FeederFlex)</span><strong id="sumOGrid" style="color: var(--green);">-</strong></div>
+        </div>
+        <div>
+          <div class="metric-row"><span>Peak Demand (Baseline)</span><strong id="sumBPeak">-</strong></div>
+          <div class="metric-row"><span>Peak Demand (FeederFlex)</span><strong id="sumOPeak" style="color: var(--green);">-</strong></div>
+        </div>
+        <div>
+          <div class="metric-row"><span>Est. Cost (Baseline)</span><strong id="sumBCost">-</strong></div>
+          <div class="metric-row"><span>Est. Cost (FeederFlex)</span><strong id="sumOCost" style="color: var(--green);">-</strong></div>
+        </div>
+        <div>
+          <div class="metric-row"><span>Flexible Load Shifted</span><strong id="sumShifted">-</strong></div>
+          <div class="metric-row"><span>Forecast MAE (MA / Persist)</span><strong id="sumMae">-</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let simData = null;
+    let currentStep = 0;
+    let timer = null;
+    let flowChart = null;
+    let compareChart = null;
+
+    async function loadScenario(scenario) {
+      const res = await fetch(`/api/simulate?scenario=${scenario}`);
+      simData = await res.json();
+      currentStep = 0;
+      renderStep();
+      renderSummary();
+    }
+
+    function renderSummary() {
+      const s = simData.summary;
+      document.getElementById("sumBGrid").textContent = `${s.baseline_grid_kwh} kWh`;
+      document.getElementById("sumOGrid").textContent = `${s.optimized_grid_kwh} kWh`;
+      document.getElementById("sumBPeak").textContent = `${s.baseline_peak_kw} kW`;
+      document.getElementById("sumOPeak").textContent = `${s.optimized_peak_kw} kW`;
+      document.getElementById("sumBCost").textContent = `₹ ${s.baseline_cost_inr}`;
+      document.getElementById("sumOCost").textContent = `₹ ${s.optimized_cost_inr}`;
+      document.getElementById("sumShifted").textContent = `${s.flex_shifted_kwh} kWh`;
+      document.getElementById("sumMae").textContent = `${s.forecast_mae_ma_w} W / ${s.forecast_mae_persistence_w} W`;
+    }
+
+    function renderStep() {
+      if (!simData) return;
+      const steps = simData.steps.slice(0, currentStep + 1);
+      const cur = steps[steps.length - 1];
+
+      document.getElementById("kpiTime").textContent = cur.time;
+      document.getElementById("kpiStep").textContent = `Step ${cur.step + 1} / ${simData.steps.length}`;
+      document.getElementById("kpiLoad").textContent = `${cur.optimized.load_w} W`;
+      document.getElementById("kpiForecast").textContent = `Forecast (MA): ${cur.forecast_ma_w} W`;
+      document.getElementById("kpiSolar").textContent = `${cur.solar_w} W`;
+      document.getElementById("kpiFault").textContent = cur.fault ? "FAULT: Using last good value" : "Sensor OK";
+      document.getElementById("kpiSoc").textContent = `${cur.optimized.soc_pct} %`;
+      document.getElementById("kpiGrid").textContent = `${cur.optimized.grid_w} W`;
+      document.getElementById("kpiBaselineGrid").textContent = `Baseline: ${cur.baseline.grid_w} W`;
+      document.getElementById("explainText").textContent = cur.explanation.full_text;
+
+      // Update Hardware-to-Software Pipeline
+      const hw = cur.hardware;
+      document.getElementById("pipeElec").textContent = `PV: ${cur.solar_w} W | Load: ${cur.optimized.load_w} W`;
+      document.getElementById("pipeSense").textContent = `${hw.bus_voltage_v} V | ${hw.bus_current_a} A`;
+      document.getElementById("pipeComm").textContent = cur.fault ? "FAULT: Stale reading" : `RSSI: ${hw.esp32_rssi_dbm} dBm | OK`;
+      document.getElementById("pipeBe").textContent = `Forecast: ${cur.forecast_ma_w} W`;
+      document.getElementById("pipeDec").textContent = `Flex: ${hw.loads.flexible.status} | Med: ${hw.loads.medium.status}`;
+
+      if (window.update3DState) window.update3DState(cur);
+
+      const labels = steps.map(s => s.time);
+
+      if (flowChart) flowChart.destroy();
+      flowChart = new Chart(document.getElementById("flowChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Solar (W)", data: steps.map(s => s.solar_w), borderColor: "#f59e0b", tension: 0.3 },
+            { label: "Optimized Load (W)", data: steps.map(s => s.optimized.load_w), borderColor: "#10b981", tension: 0.3 },
+            { label: "Forecast Load (W)", data: steps.map(s => s.forecast_ma_w), borderColor: "#94a3b8", borderDash: [5, 5], tension: 0.3 }
+          ]
+        },
+        options: { animation: false, scales: { y: { beginAtZero: true } } }
+      });
+
+      if (compareChart) compareChart.destroy();
+      compareChart = new Chart(document.getElementById("compareChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Baseline Grid (W)", data: steps.map(s => s.baseline.grid_w), backgroundColor: "rgba(239, 68, 68, 0.7)" },
+            { label: "FeederFlex Grid (W)", data: steps.map(s => s.optimized.grid_w), backgroundColor: "rgba(59, 130, 246, 0.8)" }
+          ]
+        },
+        options: { animation: false, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    document.getElementById("scenarioSelect").addEventListener("change", (e) => {
+      stopPlay();
+      loadScenario(e.target.value);
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (simData && currentStep < simData.steps.length - 1) {
+        currentStep++;
+        renderStep();
+      }
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      stopPlay();
+      currentStep = 0;
+      renderStep();
+    });
+
+    function stopPlay() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      document.getElementById("playBtn").textContent = "Play";
+    }
+
+    document.getElementById("playBtn").addEventListener("click", () => {
+      if (timer) {
+        stopPlay();
+      } else {
+        document.getElementById("playBtn").textContent = "Pause";
+        timer = setInterval(() => {
+          if (simData && currentStep < simData.steps.length - 1) {
+            currentStep++;
+            renderStep();
+          } else {
+            stopPlay();
+          }
+        }, 1000);
+      }
+    });
+
+    loadScenario("cloud_cover");
+
+    // =========================================================================
+    // Phase 5: Three.js 3D Hardware Twin
+    // =========================================================================
+    (function init3D() {
+      const canvas = document.getElementById("threeCanvas");
+      if (!canvas || typeof THREE === "undefined") return;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+
+      const camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / 340, 0.1, 100);
+      camera.position.set(0, 5.5, 9.5);
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(canvas.clientWidth, 340);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight.position.set(5, 10, 7);
+      scene.add(dirLight);
+
+      const grid = new THREE.GridHelper(14, 14, 0x334155, 0x1e293b);
+      scene.add(grid);
+
+      const interactables = [];
+      function makeBox(w, h, d, color, x, y, z, name, desc) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.2 })
+        );
+        mesh.position.set(x, y, z);
+        mesh.userData = { name, desc };
+        scene.add(mesh);
+        interactables.push(mesh);
+        return mesh;
+      }
+
+      // 1. Solar PV Panel (tilted)
+      const pvMesh = makeBox(2.2, 0.12, 1.5, 0x1d4ed8, -4.2, 1.0, -1.5, "Solar PV Panel", "Low-voltage DC solar array");
+      pvMesh.rotation.x = 0.4;
+
+      // 2. Battery Storage
+      const batMesh = makeBox(1.2, 1.4, 1.0, 0x10b981, -4.2, 0.7, 1.5, "Battery Storage", "1000 Wh Li-ion / Simulated SOC (20% reserve)");
+
+      // 3. INA219 Sensor (I2C 0x40)
+      const inaMesh = makeBox(0.7, 0.25, 0.7, 0x3b82f6, -1.0, 0.15, 0, "INA219 Sensor (0x40)", "Measures DC bus voltage, current & power over I2C");
+
+      // 4. ESP32 Microcontroller
+      const espMesh = makeBox(1.1, 0.3, 0.7, 0x8b5cf6, 0.8, 0.18, 0, "ESP32 Microcontroller", "Reads INA219 via I2C and sends HTTP POST over Wi-Fi");
+
+      // 5. Categorized DC Loads
+      const critMesh = makeBox(1.0, 0.9, 1.0, 0x10b981, 3.8, 0.45, -1.8, "Critical Load", "Emergency lighting / servers (Never shed)");
+      const medMesh  = makeBox(1.0, 0.8, 1.0, 0x3b82f6, 3.8, 0.4, 0, "Medium-Priority Load", "Cooling fans (Can be trimmed during spikes)");
+      const flexMesh = makeBox(1.0, 0.7, 1.0, 0xf59e0b, 3.8, 0.35, 1.8, "Flexible Load", "Demo load (Shifted during cloud cover / peak tariff)");
+
+      // Animated energy-flow particle
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      scene.add(particle);
+
+      let latestStep = null;
+      window.update3DState = function(cur) {
+        latestStep = cur;
+        const hw = cur.hardware;
+        pvMesh.material.emissive.setHex(cur.solar_w > 200 ? 0x332200 : 0x000000);
+        batMesh.material.color.setHex(cur.optimized.soc_pct <= 25 ? 0xef4444 : 0x10b981);
+        flexMesh.material.color.setHex(hw.loads.flexible.status === "deferred" ? 0x475569 : 0xf59e0b);
+        medMesh.material.color.setHex(hw.loads.medium.status === "reduced" ? 0xf59e0b : 0x3b82f6);
+      };
+
+      // Raycaster for component click
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      canvas.addEventListener("click", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(interactables);
+        if (hits.length > 0) {
+          const obj = hits[0].object;
+          const info = document.getElementById("componentInfo");
+          let extra = "";
+          if (latestStep) {
+            extra = `<div style="margin-top:8px; padding-top:8px; border-top:1px solid #334155;">
+              <div><strong>Solar:</strong> ${latestStep.solar_w} W</div>
+              <div><strong>Bus:</strong> ${latestStep.hardware.bus_voltage_v} V | ${latestStep.hardware.bus_current_a} A</div>
+              <div><strong>Battery SOC:</strong> ${latestStep.optimized.soc_pct}%</div>
+              <div><strong>Flexible Status:</strong> ${latestStep.hardware.loads.flexible.status}</div>
+            </div>`;
+          }
+          info.innerHTML = `<h4>${obj.userData.name}</h4><p style="color:#94a3b8;">${obj.userData.desc}</p>${extra}`;
+        }
+      });
+
+      let t = 0;
+      function animate() {
+        requestAnimationFrame(animate);
+        t += 0.02;
+        particle.position.set(-4.2 + ((t * 2) % 8.0), 0.35, 0);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    // Phase 6: Pond Ripple & Sunset Scroll (respects prefers-reduced-motion)
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.addEventListener("click", (e) => {
+        const r = document.createElement("span");
+        r.className = "ripple-effect";
+        r.style.width = r.style.height = "24px";
+        r.style.left = `${e.clientX - 12}px`;
+        r.style.top = `${e.clientY - 12}px`;
+        document.body.appendChild(r);
+        setTimeout(() => r.remove(), 600);
+      });
+
+      window.addEventListener("scroll", () => {
+        const ratio = Math.min(1, window.scrollY / 600);
+        document.body.style.background = `linear-gradient(180deg, rgb(${15 + Math.round(ratio * 18)}, ${23 + Math.round(ratio * 8)}, ${42 + Math.round(ratio * 12)}) 0%, #090d16 100%)`;
+      });
+    }
+  </script>
+</body>
+</html>
