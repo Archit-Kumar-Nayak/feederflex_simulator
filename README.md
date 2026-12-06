@@ -3,7 +3,7 @@
 > **From Energy Monitoring to Intelligent Energy Decisions.**
 
 **Live Demo:** https://feederflex-sh51.onrender.com  
-**Repository:** https://github.com/Archit-Kumar-Nayak/feederflex
+**Repository:** https://github.com/Archit-Kumar-Nayak/feederflex_simulator
 
 > **Note on Simulation:** The current deployment is a 100% software-simulated low-voltage DC prototype. All sensor, solar, battery, and load values are explicitly tagged as `simulated`.
 
